@@ -37,9 +37,9 @@ def init_db():
 app.json.sort_keys = False
 
 
-# @app.route("/", methods=["GET"])
-# def get():
-#     return render_template("index.html")
+@app.route("/", methods=["GET"])
+def get():
+    return "BE is running"
 
 
 @app.route("/api/health", methods=["GET"])
