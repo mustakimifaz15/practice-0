@@ -101,7 +101,7 @@ def add_weapon():
                 ),
             )
         
-        rows = conn.execute("SELECT * FROM items").fetchall()
+        rows = conn.execute("SELECT * FROM weapons").fetchall()
         
         return jsonify([dict(row) for row in rows]), 201
     finally:
