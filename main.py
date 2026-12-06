@@ -149,3 +149,6 @@ def remove_weapon(weapon_id):
 if __name__ == "__main__":
     init_db()
     app.run(debug=True)
+
+
+# this is a test comment
