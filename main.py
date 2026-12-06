@@ -1,0 +1,151 @@
+from flask import Flask, request, jsonify, render_template
+import sqlite3
+
+app = Flask(__name__)
+STOREROOM = "database.db"
+ALLOWED_FIELDS = {"name", "category", "rarity", "damage", "durability", "price_gold", "stock"}
+
+
+def open_db():
+    conn = sqlite3.connect(STOREROOM)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    conn = open_db()
+    try:
+        with conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS weapons (
+                    id          INTEGER PRIMARY KEY,
+                    name        TEXT NOT NULL,
+                    category    TEXT,
+                    rarity      TEXT,
+                    damage      INTEGER,
+                    durability  INTEGER,
+                    price_gold  INTEGER,
+                    stock       INTEGER
+                )
+                """
+            )
+    finally:
+        conn.close()
+
+
+app.json.sort_keys = False
+
+
+# @app.route("/", methods=["GET"])
+# def get():
+#     return render_template("index.html")
+
+
+@app.route("/api/health", methods=["GET"])
+def get_health():
+    return jsonify({"status": 200})
+
+
+@app.route("/api/weapons", methods=["GET"])
+def home():
+    conn = open_db()
+    try:
+        rows = conn.execute("SELECT * FROM weapons").fetchall()
+        return jsonify([dict(row) for row in rows])
+    finally:
+        conn.close()
+
+
+@app.route("/api/add", methods=["POST"])
+def add_weapon():
+    data = request.get_json()
+
+    # return jsonify(data)
+
+    if not data:
+        return jsonify({"error": "No input data provided"}), 400
+
+    required_messages = {
+        "name": "Name is required",
+        "category": "Please select category",
+        "rarity": "Please set rarity",
+        "damage": "Please set damage",
+        "durability": "Please set the durability",
+        "price_gold": "Please give the weapon a price",
+        "stock": "Please fill the stock",
+    }
+
+    for field, msg in required_messages.items():
+        val = data.get(field)
+        if val is None or (isinstance(val, str) and not val.strip()):
+            return jsonify({"error": msg}), 400
+
+    conn = open_db()
+
+    try:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO weapons (name, category, rarity, damage, durability, price_gold, stock)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    data["name"].strip(),
+                    data["category"],
+                    data["rarity"],
+                    data["damage"],
+                    data["durability"],
+                    data["price_gold"],
+                    data["stock"],
+                ),
+            )
+        
+        rows = conn.execute("SELECT * FROM items").fetchall()
+        
+        return jsonify([dict(row) for row in rows]), 201
+    finally:
+        conn.close()
+
+
+@app.route("/api/edit/<int:weapon_id>", methods=["PATCH"])
+def edit_weapon(weapon_id):
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "No input data provided"}), 400
+
+    updates = {k: v for k, v in data.items() if k in ALLOWED_FIELDS}
+    if not updates:
+        return jsonify({"error": "No valid fields to update"}), 400
+
+    set_clause = ", ".join(f"{col} = ?" for col in updates)
+    params = list(updates.values()) + [weapon_id]
+
+    conn = open_db()
+    try:
+        with conn:
+            cur = conn.execute(f"UPDATE weapons SET {set_clause} WHERE id = ?", params)
+            if cur.rowcount == 0:
+                return jsonify({"error": "Weapon not found"}), 404
+        updated = conn.execute("SELECT * FROM weapons WHERE id = ?", (weapon_id,)).fetchone()
+        return jsonify(dict(updated)), 200
+    finally:
+        conn.close()
+
+
+@app.route("/api/remove/<int:weapon_id>", methods=["DELETE"])
+def remove_weapon(weapon_id):
+    conn = open_db()
+    try:
+        with conn:
+            cur = conn.execute("DELETE FROM weapons WHERE id = ?", (weapon_id,))
+            if cur.rowcount == 0:
+                return jsonify({"error": "weapon not found"}), 404
+        return jsonify({"message": "weapon deleted"}), 200
+    finally:
+        conn.close()
+
+
+if __name__ == "__main__":
+    init_db()
+    app.run(debug=True)
