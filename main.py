@@ -112,25 +112,33 @@ def add_weapon():
 def edit_weapon(weapon_id):
     data = request.get_json()
     if not data:
-        return jsonify({"error": "No input data provided"}), 400
+        return jsonify({"error": "No data provided"}), 400
 
     updates = {k: v for k, v in data.items() if k in ALLOWED_FIELDS}
     if not updates:
         return jsonify({"error": "No valid fields to update"}), 400
 
-    set_clause = ", ".join(f"{col} = ?" for col in updates)
-    params = list(updates.values()) + [weapon_id]
+    set_clause = ", ".join(f"{key} = ?" for key in updates.keys())
+    values = list(updates.values())
+    values.append(weapon_id)
 
     conn = open_db()
-    try:
-        with conn:
-            cur = conn.execute(f"UPDATE weapons SET {set_clause} WHERE id = ?", params)
-            if cur.rowcount == 0:
-                return jsonify({"error": "Weapon not found"}), 404
-        updated = conn.execute("SELECT * FROM weapons WHERE id = ?", (weapon_id,)).fetchone()
-        return jsonify(dict(updated)), 200
-    finally:
+    cursor = conn.cursor()
+
+    query = f"UPDATE weapons SET {set_clause} WHERE id = ?"
+    cursor.execute(query, values)
+    conn.commit()
+
+    if cursor.rowcount == 0:
         conn.close()
+        return jsonify({"error": "Weapon not found"}), 404
+
+    updated_weapon = cursor.execute(
+        "SELECT * FROM weapons WHERE id = ?", (weapon_id,)
+    ).fetchone()
+    conn.close()
+
+    return jsonify(dict(updated_weapon)), 200
 
 
 @app.route("/api/remove/<int:weapon_id>", methods=["DELETE"])
