@@ -60,50 +60,33 @@ def home():
 @app.route("/api/add", methods=["POST"])
 def add_weapon():
     data = request.get_json()
-
-    # return jsonify(data)
-
-    if not data:
-        return jsonify({"error": "No input data provided"}), 400
-
-    required_messages = {
-        "name": "Name is required",
-        "category": "Please select category",
-        "rarity": "Please set rarity",
-        "damage": "Please set damage",
-        "durability": "Please set the durability",
-        "price_gold": "Please give the weapon a price",
-        "stock": "Please fill the stock",
-    }
-
-    for field, msg in required_messages.items():
-        val = data.get(field)
-        if val is None or (isinstance(val, str) and not val.strip()):
-            return jsonify({"error": msg}), 400
+    if not data or any(field not in data for field in ALLOWED_FIELDS):
+        return jsonify({"error": "All weapon fields are required"}), 400
 
     conn = open_db()
-
     try:
-        with conn:
-            conn.execute(
-                """
-                INSERT INTO weapons (name, category, rarity, damage, durability, price_gold, stock)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    data["name"].strip(),
-                    data["category"],
-                    data["rarity"],
-                    data["damage"],
-                    data["durability"],
-                    data["price_gold"],
-                    data["stock"],
-                ),
-            )
-        
-        rows = conn.execute("SELECT * FROM weapons").fetchall()
-        
-        return jsonify([dict(row) for row in rows]), 201
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO weapons (name, category, rarity, damage, durability, price_gold, stock)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                data["name"],
+                data["category"],
+                data["rarity"],
+                data["damage"],
+                data["durability"],
+                data["price_gold"],
+                data["stock"],
+            ),
+        )
+        conn.commit()
+
+        new_weapon = cursor.execute(
+            "SELECT * FROM weapons WHERE id = ?", (cursor.lastrowid,)
+        ).fetchone()
+        return jsonify(dict(new_weapon)), 201
     finally:
         conn.close()
 
