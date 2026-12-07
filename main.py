@@ -145,11 +145,15 @@ def edit_weapon(weapon_id):
 def remove_weapon(weapon_id):
     conn = open_db()
     try:
-        with conn:
-            cur = conn.execute("DELETE FROM weapons WHERE id = ?", (weapon_id,))
-            if cur.rowcount == 0:
-                return jsonify({"error": "weapon not found"}), 404
-        return jsonify({"message": "weapon deleted"}), 200
+        cursor = conn.cursor()
+        cursor.execute("SELECT id FROM weapons WHERE id = ?", (weapon_id,))
+        weapon = cursor.fetchone()
+        if weapon is None:
+            return jsonify({"error": "Weapon not found"}), 404
+
+        cursor.execute("DELETE FROM weapons WHERE id = ?", (weapon_id,))
+        conn.commit()
+        return jsonify({"message": f"weapon {weapon_id} deleted successfully"}), 200
     finally:
         conn.close()
 
